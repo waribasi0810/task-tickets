@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Task Tickets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Yomogi&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>TASK TICKETS</h1>
+  <div class="top-buttons">
+    <button id="sound" class="btn small">🔇 音オフ</button>
+    <button id="refresh" class="btn small">更新</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="rack">チケット置き場 <span class="count" id="rack-count">0</span></button>
+  <button class="tab" data-tab="today">今日やること <span class="count" id="today-count">0</span></button>
+</nav>
+
+<main class="panels">
+  <section class="panel active" id="rack" data-panel="rack">
+    <h2 class="panel-title">チケット置き場</h2>
+    <p class="panel-hint">今日やるチケットの半券を、右下へ引っぱってもぎってね</p>
+    <div class="rack-list" id="rack-list"></div>
+  </section>
+  <section class="panel" id="today" data-panel="today">
+    <h2 class="panel-title">今日やること</h2>
+    <p class="panel-hint">終わったら丸いところをタップしてハンコを押してね</p>
+    <div class="stub-list" id="today-list"></div>
+    <h3 class="sub-title" id="done-title" hidden>今日おわったもの</h3>
+    <div class="stub-list done" id="done-list"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>お試しデータで動いています（この端末の中だけに保存）</span>
+  <button id="reset-mock" class="link">お試しデータを初期化</button>
+</footer>
+
+<div class="toast" id="toast" hidden><span id="toast-text"></span><button id="toast-undo" class="link">元に戻す</button></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
