@@ -50,8 +50,26 @@ async function callSheet(method, payload) {
 }
 
 /* ===== 公開する関数 ===== */
+// シートの日付は「Sun Dec 20 2026 00:00:00 GMT+0900 (日本標準時)」のような形で届くことがあるので、
+// どんな形でも yyyy/MM/dd にそろえる
+const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+export function normalizeDate(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/); // 2026/12/20, 2026-12-20
+  if (m) return `${m[1]}/${pad(m[2])}/${pad(m[3])}`;
+  m = s.match(/([A-Z][a-z]{2}) (\d{1,2}) (\d{4})/); // Sun Dec 20 2026 …
+  if (m && MONTHS[m[1]]) return `${m[3]}/${pad(MONTHS[m[1]])}/${pad(m[2])}`;
+  return s;
+}
+const DATE_FIELDS = ['due', 'openDate', 'startDate'];
+
 export async function fetchTasks() {
-  if (isConnected()) return (await callSheet('GET', { action: 'list' })).tasks;
+  if (isConnected()) {
+    const tasks = (await callSheet('GET', { action: 'list' })).tasks;
+    tasks.forEach(t => DATE_FIELDS.forEach(k => { if (k in t) t[k] = normalizeDate(t[k]); }));
+    return tasks;
+  }
   const list = loadMock();
   saveMock(list);
   return structuredClone(list);

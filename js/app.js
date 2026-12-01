@@ -57,8 +57,9 @@ function ticketHTML(t) {
     ? `<span class="two-line"><span>${esc(t.name)}</span><small>${esc(t.client)}</small></span>`
     : `<span>${esc(t.name)}</span>`;
   const type = `<span>${esc(isProject ? t.status : t.category)}</span>`;
-  const chips = [t.priority && `優先度 ${t.priority}`, t.duration && t.duration !== '不明' && `所要 ${t.duration}`]
-    .filter(Boolean).map(c => `<span class="chip">${esc(c)}</span>`).join('');
+  const prio = t.priority === '高' ? '<b class="prio-high">高</b>' : esc(t.priority);
+  const chips = [t.priority && `優先度 ${prio}`, t.duration && t.duration !== '不明' && `所要 ${esc(t.duration)}`]
+    .filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
   return `
   <article class="ticket-wrap" data-id="${esc(t.id)}" style="${colorStyle(t)}">
     <div class="ticket">
@@ -118,7 +119,11 @@ function stubHTML(t) {
   </article>`;
 }
 
-const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999');
+// 並び順：期日が近い順 → 同じ日なら優先度の高い順
+const PRIORITY_RANK = { '高': 0, '中': 1, '低': 2 };
+const byDue = (a, b) =>
+  (a.due || '9999').localeCompare(b.due || '9999') ||
+  (PRIORITY_RANK[a.priority] ?? 3) - (PRIORITY_RANK[b.priority] ?? 3);
 
 function render(arrivedId) {
   const t0 = api.today();

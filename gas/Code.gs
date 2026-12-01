@@ -82,7 +82,7 @@ function readSheet_(kind) {
 }
 
 function cell_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy/MM/dd');
+  if (Object.prototype.toString.call(v) === '[object Date]') return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy/MM/dd');
   if (typeof v === 'boolean') return v;
   return String(v == null ? '' : v).trim();
 }

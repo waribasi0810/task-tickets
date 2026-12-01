@@ -139,6 +139,7 @@ button { font: inherit; color: inherit; }
   display: flex; gap: 1.2cqw; align-items: center; font-size: 1.7cqw; margin-top: auto; min-width: 0;
 }
 .ticket .chip { flex: none; border: .25cqw solid var(--ink); border-radius: 99px; padding: .2cqw 1.2cqw; font-weight: 700; }
+.ticket .prio-high { color: var(--stamp-red); font-weight: 900; }
 .ticket .memo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
 
 .ticket .stub-wrap {
