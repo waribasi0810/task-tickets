@@ -30,9 +30,17 @@ const untilText = t => t.due ? (t.category === '予定' ? t.due : `${t.due} ま
 const isOverdue = t => t.due && t.due < api.today();
 
 function slotsFor(t) { return t.category === ILLUST ? ILLUST_STEPS.slice(1) : ['完了']; }
+const stageOf = t => t.status === '破棄' ? (t.beforeDiscard || '着手') : t.status;
 function filled(t) {
-  if (t.category === ILLUST) return Math.max(0, ILLUST_STEPS.indexOf(t.status));
-  return t.status === '完了' ? 1 : 0;
+  const st = stageOf(t);
+  if (t.category === ILLUST) return Math.max(0, ILLUST_STEPS.indexOf(st));
+  return st === '完了' ? 1 : 0;
+}
+// ハンコを1つ取り消したときの段階
+function prevStatus(t) {
+  if (t.category !== ILLUST) return '着手';
+  const i = ILLUST_STEPS.indexOf(t.status);
+  return ILLUST_STEPS[Math.max(0, i - 1)];
 }
 function nextStatus(t) {
   if (t.category !== ILLUST) return '完了';
@@ -76,22 +84,30 @@ function ticketHTML(t) {
 
 function stubHTML(t) {
   const n = filled(t);
-  const slots = slotsFor(t).map((label, i) => `
-    <li><button class="slot ${i < n ? 'stamped' : ''}" data-i="${i}" ${i === n ? '' : 'disabled'}
+  const discarded = t.status === '破棄';
+  // 押せるのは「次の欄」と「最後に押した欄（タップで取り消し）」だけ
+  const slots = slotsFor(t).map((label, i) => {
+    const usable = !discarded && (i === n || i === n - 1);
+    return `
+    <li><button class="slot ${i < n ? 'stamped' : ''}" data-i="${i}" ${usable ? '' : 'disabled'}
         style="--rot:${(i * 37 % 17) - 10}deg" aria-label="${esc(label)}のハンコ">
       <span class="label-text">${esc(label)}</span><span class="ink">${esc(label)}</span>
-    </button></li>`).join('');
+    </button></li>`;
+  }).join('');
   return `
-  <article class="stubcard" data-id="${esc(t.id)}" style="${colorStyle(t)}">
-    <div class="sc-paper">
-      <div class="sc paper stub-pattern">
-        <div class="sc-name">${esc(t.name)}</div>
-        <div class="sc-date">${esc(untilText(t))}</div>
-        <ol class="slots">${slots}</ol>
+  <article class="stubcard ${discarded ? 'discarded' : ''}" data-id="${esc(t.id)}" style="${colorStyle(t)}">
+    <div class="sc-box">
+      <div class="sc-paper">
+        <div class="sc paper stub-pattern">
+          <div class="sc-name">${esc(t.name)}</div>
+          <div class="sc-date">${esc(untilText(t))}</div>
+          <ol class="slots">${slots}</ol>
+        </div>
       </div>
+      ${discarded ? '<button class="discard-ink" aria-label="破棄のハンコを取り消す">破棄</button>' : ''}
     </div>
     <div class="sc-actions">
-      <button class="mini tomorrow">明日に送る</button>
+      <button class="mini back">チケットに戻す</button>
       <button class="mini discard">破棄</button>
     </div>
   </article>`;
@@ -103,7 +119,7 @@ function render(arrivedId) {
   const t0 = api.today();
   const rack = tasks.filter(t => !CLOSED.has(t.status) && t.startDate !== t0).sort(byDue);
   const active = tasks.filter(t => !CLOSED.has(t.status) && t.startDate === t0).sort(byDue);
-  const done = tasks.filter(t => t.status === '完了' && t.startDate === t0);
+  const done = tasks.filter(t => CLOSED.has(t.status) && t.startDate === t0);
 
   $('#rack-list').innerHTML = rack.map(ticketHTML).join('') || '<p class="empty">チケットはぜんぶもぎりました</p>';
   $('#today-list').innerHTML = active.map(stubHTML).join('') || '<p class="empty">まだ半券がありません。<br>チケット置き場でもぎってね</p>';
@@ -115,10 +131,14 @@ function render(arrivedId) {
   document.querySelectorAll('#rack-list .ticket-wrap').forEach(el => {
     makeTearable(el.querySelector('.stub-wrap'), el, () => tear(el.dataset.id, el));
   });
-  if (arrivedId) document.querySelector(`#today-list [data-id="${CSS.escape(arrivedId)}"]`)?.classList.add('arrive');
+  if (arrivedId) document.querySelector(`#today [data-id="${CSS.escape(arrivedId)}"]`)?.classList.add('arrive');
 }
 
 /* ===== 操作 ===== */
+// どの操作も、反対の操作で取り消せる
+//   もぎる   ⇔ チケットに戻す
+//   ハンコ   ⇔ 押したハンコをもう一度タップ
+//   破棄     ⇔ 青いハンコをタップ
 async function change(id, patch, message) {
   const t = find(id);
   const before = { ...t };
@@ -129,15 +149,10 @@ async function change(id, patch, message) {
     Object.assign(t, before);
     render();
     toast('保存できませんでした');
-    return;
+    return false;
   }
-  if (message) toast(message, async () => {
-    const back = {};
-    for (const k of Object.keys(patch)) back[k] = before[k];
-    Object.assign(t, back);
-    await api.updateTask(id, back);
-    render();
-  });
+  if (message) toast(message);
+  return true;
 }
 
 // もぎった → 今日やることへ
@@ -171,20 +186,46 @@ async function stamp(id, btn) {
   }, ns === '完了' ? 600 : 350);
 }
 
+// 押したハンコをもう一度タップ → 取り消し
+async function unstamp(id, btn) {
+  const t = find(id);
+  const wasDone = t.status === '完了';
+  btn.classList.add('peeling');
+  btn.disabled = true;
+  sound.tick();
+  const ps = prevStatus(t);
+  await change(id, { status: ps, done: false }, `「${t.name}」のハンコを取り消しました（${ps}）`);
+  setTimeout(() => {
+    if (wasDone) {
+      btn.closest('.stubcard').classList.add('leaving');
+      setTimeout(() => render(id), 400);
+    } else render();
+  }, 250);
+}
+
 // 青いハンコ → 破棄
 async function discard(id, card) {
   const t = find(id);
   const ink = document.createElement('div');
   ink.className = 'discard-ink'; ink.textContent = '破棄';
-  card.querySelector('.sc-paper').append(ink);
+  card.querySelector('.sc-box').append(ink);
   card.querySelectorAll('button').forEach(b => b.disabled = true);
   sound.stamp();
-  await change(id, { status: '破棄', done: false }, `「${t.name}」を破棄しました`);
+  await change(id, { status: '破棄', beforeDiscard: t.status, done: false }, `「${t.name}」を破棄しました`);
   setTimeout(() => { card.classList.add('leaving'); setTimeout(() => render(), 400); }, 700);
 }
 
-// 明日に送る → チケット置き場に戻す
-async function sendTomorrow(id, card) {
+// 青いハンコをタップ → 破棄を取り消し
+async function undiscard(id, card) {
+  const t = find(id);
+  card.querySelector('.discard-ink').classList.add('peeling');
+  sound.tick();
+  await change(id, { status: t.beforeDiscard || '着手', beforeDiscard: '' }, `「${t.name}」の破棄を取り消しました`);
+  setTimeout(() => { card.classList.add('leaving'); setTimeout(() => render(id), 400); }, 250);
+}
+
+// チケットに戻す → チケット置き場へ
+async function backToRack(id, card) {
   const t = find(id);
   card.classList.add('leaving');
   await change(id, { startDate: '' }, `「${t.name}」をチケット置き場に戻しました`);
@@ -193,12 +234,13 @@ async function sendTomorrow(id, card) {
 
 $('#today').addEventListener('click', e => {
   const card = e.target.closest('.stubcard');
-  if (!card || card.closest('.done')) return;
+  if (!card) return;
   const id = card.dataset.id;
+  if (e.target.closest('.discard-ink') && card.classList.contains('discarded')) return undiscard(id, card);
   const slot = e.target.closest('.slot');
-  if (slot && !slot.disabled) return stamp(id, slot);
+  if (slot && !slot.disabled) return slot.classList.contains('stamped') ? unstamp(id, slot) : stamp(id, slot);
   if (e.target.closest('.discard')) return discard(id, card);
-  if (e.target.closest('.tomorrow')) return sendTomorrow(id, card);
+  if (e.target.closest('.back')) return backToRack(id, card);
 });
 
 /* ===== タブ ===== */
@@ -209,15 +251,12 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', (
 
 /* ===== トースト ===== */
 let toastTimer;
-function toast(text, undo) {
+function toast(text) {
   const el = $('#toast');
   $('#toast-text').textContent = text;
-  const btn = $('#toast-undo');
-  btn.hidden = !undo;
-  btn.onclick = undo ? () => { el.hidden = true; undo(); } : null;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 5000);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
 }
 
 /* ===== 音ボタン ===== */

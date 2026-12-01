@@ -176,14 +176,17 @@ button { font: inherit; color: inherit; }
 
 /* ===== 半券（今日やること） ===== */
 .stub-list { display: flex; flex-wrap: wrap; gap: 18px 14px; justify-content: center; }
-.stubcard { width: 150px; transition: opacity .4s, transform .4s; position: relative; }
+.stubcard { width: 270px; transition: opacity .4s, transform .4s; position: relative; }
 .stubcard.leaving { opacity: 0; transform: translateY(-12px) scale(.95); }
 .stubcard.arrive { animation: arrive .5s ease-out; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-20px) rotate(-4deg); } }
+/* 縦長の半券を左に90度倒して、日付が普通に読める向きにする */
+.sc-box { position: relative; width: 270px; height: 150px; filter: drop-shadow(0 3px 4px rgba(80,40,30,.2)); }
 .sc-paper {
-  position: relative; height: 270px; color: var(--ink);
-  filter: drop-shadow(0 3px 4px rgba(80,40,30,.2));
+  position: absolute; width: 150px; height: 270px; left: 60px; top: -60px;
+  transform: rotate(-90deg); color: var(--ink);
 }
+.slots li { transform: rotate(90deg); } /* ハンコの文字は正面に戻す */
 .sc {
   position: absolute; inset: 0;
   display: flex; gap: 8px; padding: 14px 16px 14px 12px; justify-content: space-between;
@@ -198,7 +201,7 @@ button { font: inherit; color: inherit; }
   max-height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .sc-date {
-  position: relative; writing-mode: vertical-rl;
+  position: relative; writing-mode: vertical-rl; text-orientation: sideways;
   background: var(--field); border: 2px solid var(--ink); border-radius: 4px; width: 34px;
   display: flex; align-items: center; justify-content: center;
   font-family: "Yomogi", cursive; font-size: 14px; color: #2f2a2a; white-space: nowrap;
@@ -227,7 +230,7 @@ button { font: inherit; color: inherit; }
 @keyframes press { from { transform: scale(1.8) rotate(var(--rot, -8deg)); opacity: 0; } }
 
 .discard-ink {
-  position: absolute; left: 50%; top: 45%; z-index: 3; pointer-events: none;
+  position: absolute; left: 50%; top: 50%; z-index: 3; cursor: pointer; background: none; font-family: inherit;
   padding: 6px 14px; border: 4px double var(--stamp-blue); border-radius: 6px;
   color: var(--stamp-blue); font-weight: 700; font-size: 28px; letter-spacing: .2em;
   transform: translate(-50%, -50%) rotate(-18deg); opacity: .85; mix-blend-mode: multiply;
@@ -235,6 +238,10 @@ button { font: inherit; color: inherit; }
 }
 @keyframes press-big { from { transform: translate(-50%, -50%) scale(1.8) rotate(-18deg); opacity: 0; } }
 
+.discard-ink:disabled { cursor: default; }
+.discarded .discard-ink { animation: none; }
+.slot.peeling .ink, .discard-ink.peeling { animation: peel .25s forwards; }
+@keyframes peel { to { opacity: 0; scale: .6; } }
 .sc-actions { display: flex; justify-content: space-between; gap: 4px; margin-top: 8px; }
 .mini {
   flex: 1; font-size: 11px; padding: 5px 0; border-radius: 99px; cursor: pointer;
@@ -246,9 +253,8 @@ button { font: inherit; color: inherit; }
 /* ===== トースト ===== */
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50;
-  display: flex; gap: 12px; align-items: center; justify-content: space-between; width: min(420px, calc(100% - 32px));
+  display: flex; gap: 12px; align-items: center; justify-content: center; width: max-content; max-width: calc(100% - 32px);
   padding: 10px 16px; border-radius: 12px; background: #4a3c3a; color: #fff; font-size: 13px;
   box-shadow: 0 4px 14px rgba(0,0,0,.2);
 }
 .toast[hidden] { display: none; }
-.toast .link { color: #ffd9cc; flex: none; }
