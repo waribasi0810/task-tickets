@@ -47,7 +47,7 @@ function handle_(req) {
   try {
     checkKey_(req.key);
     if (req.action === 'list') return json_({ ok: true, tasks: listAll_() });
-    if (req.action === 'update') return json_({ ok: true, task: update_(req.id, req.patch || {}) });
+    if (req.action === 'update') return json_({ ok: true, task: update_(req.id, req.patch || {}, req.name) });
     throw new Error('不明な操作です: ' + req.action);
   } catch (err) {
     return json_({ ok: false, error: String((err && err.message) || err) });
@@ -97,6 +97,7 @@ function withLock_(fn) {
 function listAll_() {
   return withLock_(function () {
     const out = [];
+    const seen = {}; // 同じ ID が2回出てきたら（行をコピーしたときなど）、あとの行に新しい ID を振る
     Object.keys(SHEETS).forEach(function (kind) {
       const s = readSheet_(kind);
       const re = new RegExp('^' + s.def.prefix + '(\\d+)$');
@@ -109,11 +110,12 @@ function listAll_() {
         const row = s.values[r];
         if (!String(row[s.col.name] || '').trim()) continue; // 空行は飛ばす
         let id = String(row[s.col.id]).trim();
-        if (!id) {
+        if (!id || seen[id]) {
           max += 1;
           id = s.def.prefix + ('0000' + max).slice(-4);
           s.sh.getRange(r + 1, s.col.id + 1).setValue(id);
         }
+        seen[id] = true;
         const t = { id: id, source: kind };
         Object.keys(s.col).forEach(function (k) { if (k !== 'id') t[k] = cell_(row[s.col[k]]); });
         if (s.def.category) t.category = s.def.category;
@@ -126,23 +128,29 @@ function listAll_() {
   });
 }
 
-// ID のタスクの、書き換えてよい列だけを更新する
-function update_(id, patch) {
+// ID のタスクの、書き換えてよい列だけを更新する。
+// 別の行を書き換えないように、ID に加えてタスク名（制作内容）も一致するか確かめる。
+function update_(id, patch, name) {
   if (!id) throw new Error('ID がありません');
   return withLock_(function () {
-    const kinds = Object.keys(SHEETS);
-    for (let k = 0; k < kinds.length; k++) {
-      const s = readSheet_(kinds[k]);
+    const hits = [];
+    Object.keys(SHEETS).forEach(function (kind) {
+      const s = readSheet_(kind);
       for (let r = 1; r < s.values.length; r++) {
-        if (String(s.values[r][s.col.id]).trim() !== String(id)) continue;
-        WRITABLE.forEach(function (key) {
-          if (!(key in patch) || s.col[key] === undefined) return; // 列がないタブでは無視
-          const v = key === 'done' ? !!patch[key] : String(patch[key] == null ? '' : patch[key]);
-          s.sh.getRange(r + 1, s.col[key] + 1).setValue(v);
-        });
-        return { id: id };
+        if (String(s.values[r][s.col.id]).trim() === String(id)) hits.push({ s: s, r: r });
       }
+    });
+    if (hits.length === 0) throw new Error('ID ' + id + ' のタスクが見つかりません。「更新」を押してください');
+    if (hits.length > 1) throw new Error('ID ' + id + ' が複数の行にあります。「更新」を押すと振り直されます');
+    const s = hits[0].s, r = hits[0].r;
+    if (name != null && String(s.values[r][s.col.name]).trim() !== String(name).trim()) {
+      throw new Error('シートの内容が変わっています。「更新」を押してから、もう一度操作してください');
     }
-    throw new Error('ID ' + id + ' のタスクが見つかりません');
+    WRITABLE.forEach(function (key) {
+      if (!(key in patch) || s.col[key] === undefined) return; // 列がないタブでは無視
+      const v = key === 'done' ? !!patch[key] : String(patch[key] == null ? '' : patch[key]);
+      s.sh.getRange(r + 1, s.col[key] + 1).setValue(v);
+    });
+    return { id: id };
   });
 }

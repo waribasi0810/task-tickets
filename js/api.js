@@ -75,8 +75,9 @@ export async function fetchTasks() {
   return structuredClone(list);
 }
 
-export async function updateTask(id, patch) {
-  if (isConnected()) return callSheet('POST', { action: 'update', id, patch });
+// name は取り違え防止用。シート側で ID とタスク名の両方が一致した行だけを書き換える
+export async function updateTask(id, patch, name) {
+  if (isConnected()) return callSheet('POST', { action: 'update', id, patch, name });
   const list = loadMock();
   const t = list.find(x => x.id === id);
   if (!t) throw new Error('task not found: ' + id);

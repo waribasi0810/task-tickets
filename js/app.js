@@ -155,11 +155,11 @@ async function change(id, patch, message) {
   const before = { ...t };
   Object.assign(t, patch);
   try {
-    await api.updateTask(id, patch);
+    await api.updateTask(id, patch, before.name);
   } catch (e) {
     Object.assign(t, before);
     render();
-    toast('保存できませんでした');
+    toast('保存できませんでした：' + e.message);
     return false;
   }
   if (message) toast(message);
