@@ -38,9 +38,29 @@
 </main>
 
 <footer class="foot">
-  <span>お試しデータで動いています（この端末の中だけに保存）</span>
+  <span id="mode-text"></span>
+  <button id="connect" class="link">シートにつなぐ</button>
   <button id="reset-mock" class="link">お試しデータを初期化</button>
 </footer>
+
+<dialog id="connect-dialog">
+  <form method="dialog" id="connect-form">
+    <h2>シートにつなぐ</h2>
+    <label>ウェブアプリのURL
+      <input name="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+    </label>
+    <label>合言葉
+      <input name="key" type="password" required autocomplete="off">
+    </label>
+    <p class="note">URL と合言葉は、この端末の中だけに保存されます。</p>
+    <div class="dlg-buttons">
+      <button value="disconnect" id="disconnect" class="link" formnovalidate>接続を解除</button>
+      <span class="spacer"></span>
+      <button value="cancel" class="btn small" formnovalidate>やめる</button>
+      <button value="save" class="btn small primary">つなぐ</button>
+    </div>
+  </form>
+</dialog>
 
 <div class="toast" id="toast" hidden><span id="toast-text"></span></div>
 

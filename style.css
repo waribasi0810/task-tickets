@@ -250,6 +250,28 @@ button { font: inherit; color: inherit; }
 .mini.discard { border-color: var(--stamp-blue); color: var(--stamp-blue); }
 .stub-list.done .sc-actions { display: none; }
 
+.ticket .type-two { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.ticket .type-two > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket .type-two small { font-size: 1.5cqw; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== 接続ダイアログ ===== */
+dialog {
+  border: 0; border-radius: 16px; padding: 20px; width: min(420px, calc(100% - 32px));
+  background: var(--surface); color: var(--ink);
+}
+dialog::backdrop { background: rgba(40, 30, 28, .45); }
+dialog h2 { margin: 0 0 14px; font-size: 16px; }
+dialog label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+dialog input {
+  display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; font-size: 16px;
+  border: 1.5px solid var(--line); border-radius: 10px; background: var(--field); color: #2f2a2a;
+  -webkit-user-select: text; user-select: text;
+}
+dialog .note { font-size: 12px; color: var(--hint); margin: 0 0 16px; }
+.dlg-buttons { display: flex; gap: 8px; align-items: center; }
+.dlg-buttons .spacer { flex: 1; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+
 /* ===== トースト ===== */
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50;

@@ -51,7 +51,10 @@ function nextStatus(t) {
 /* ===== 描画 ===== */
 function ticketHTML(t) {
   const shortDue = t.due ? (t.category === '予定' ? shortDate(t.due) : `${shortDate(t.due)} まで`) : '—';
-  const type = t.category === ILLUST && t.status !== '未着手' ? `${t.category}・${t.status}済` : t.category;
+  // 案件は TYPE に制作内容、その下に小さくクライアント名
+  const type = t.source === 'project'
+    ? `<span class="type-two"><span>${esc(t.name)}</span>${t.client ? `<small>${esc(t.client)}</small>` : ''}</span>`
+    : `<span>${esc(t.category)}</span>`;
   const chips = [t.priority && `優先度 ${t.priority}`, t.duration && t.duration !== '不明' && `所要 ${t.duration}`]
     .filter(Boolean).map(c => `<span class="chip">${esc(c)}</span>`).join('');
   return `
@@ -67,7 +70,7 @@ function ticketHTML(t) {
           <div class="label"><span class="ico"></span>DATE<small>有効期限</small></div>
           <div class="field date-field ${isOverdue(t) ? 'overdue' : ''}"><span>${esc(shortDue)}</span></div>
           <div class="label"><span class="ico"></span>TYPE<small>種類</small></div>
-          <div class="field"><span>${esc(type)}</span></div>
+          <div class="field">${type}</div>
         </div>
         <div class="meta">${chips}<span class="memo">${esc(t.memo)}</span></div>
       </div></div>
@@ -117,7 +120,8 @@ const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999');
 
 function render(arrivedId) {
   const t0 = api.today();
-  const rack = tasks.filter(t => !CLOSED.has(t.status) && t.startDate !== t0).sort(byDue);
+  // 開始日より前の案件は置き場に出さない
+  const rack = tasks.filter(t => !CLOSED.has(t.status) && t.startDate !== t0 && !(t.openDate && t.openDate > t0)).sort(byDue);
   const active = tasks.filter(t => !CLOSED.has(t.status) && t.startDate === t0).sort(byDue);
   const done = tasks.filter(t => CLOSED.has(t.status) && t.startDate === t0);
 
@@ -264,11 +268,58 @@ sound.onChange(on => { $('#sound').textContent = on ? '🔊 音あり' : '🔇 �
 
 /* ===== 更新 ===== */
 async function refresh(showToast) {
-  tasks = await api.fetchTasks();
-  render();
-  if (showToast) toast('最新の状態に更新しました');
+  const btn = $('#refresh');
+  btn.disabled = true; btn.textContent = '読み込み中…';
+  try {
+    tasks = await api.fetchTasks();
+    render();
+    if (showToast) toast('最新の状態に更新しました');
+  } catch (e) {
+    toast('読み込めませんでした：' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '更新';
+  }
+  updateMode();
 }
 $('#refresh').addEventListener('click', () => refresh(true));
 $('#reset-mock').addEventListener('click', () => { api.resetMock(); refresh(true); });
+
+/* ===== シートにつなぐ ===== */
+function updateMode() {
+  const on = api.isConnected();
+  $('#mode-text').textContent = on ? 'スプレッドシートにつながっています' : 'お試しデータで動いています（この端末の中だけに保存）';
+  $('#connect').textContent = on ? '接続の設定' : 'シートにつなぐ';
+  $('#reset-mock').hidden = on;
+}
+const dlg = $('#connect-dialog');
+$('#connect').addEventListener('click', () => {
+  const cfg = api.getConfig() || {};
+  const f = $('#connect-form');
+  if (cfg.url) { f.url.value = cfg.url; f.key.value = cfg.key || ''; } // 失敗したときは入力を残しておく
+  $('#disconnect').hidden = !cfg.url;
+  dlg.showModal();
+});
+dlg.addEventListener('close', () => {
+  const f = $('#connect-form');
+  if (dlg.returnValue === 'save') connect({ url: f.url.value.trim(), key: f.key.value }); else if (dlg.returnValue === 'disconnect') {
+    api.setConfig(null);
+    refresh(true);
+  }
+});
+
+// つなぐ前に一度読み込んでみて、失敗したら元の設定に戻す
+async function connect(cfg) {
+  const prev = api.getConfig();
+  api.setConfig(cfg);
+  try {
+    tasks = await api.fetchTasks();
+    render();
+    toast('シートにつながりました');
+  } catch (e) {
+    api.setConfig(prev);
+    toast('つなげませんでした：' + e.message);
+  }
+  updateMode();
+}
 
 refresh();
