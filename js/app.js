@@ -51,10 +51,12 @@ function nextStatus(t) {
 /* ===== 描画 ===== */
 function ticketHTML(t) {
   const shortDue = t.due ? (t.category === '予定' ? shortDate(t.due) : `${shortDate(t.due)} まで`) : '—';
-  // 案件は TYPE に制作内容、その下に小さくクライアント名
-  const type = t.source === 'project'
-    ? `<span class="type-two"><span>${esc(t.name)}</span>${t.client ? `<small>${esc(t.client)}</small>` : ''}</span>`
-    : `<span>${esc(t.category)}</span>`;
+  // 案件は NAME に制作内容（下に小さくクライアント名）、TYPE に今のステータス
+  const isProject = t.source === 'project';
+  const name = isProject && t.client
+    ? `<span class="two-line"><span>${esc(t.name)}</span><small>${esc(t.client)}</small></span>`
+    : `<span>${esc(t.name)}</span>`;
+  const type = `<span>${esc(isProject ? t.status : t.category)}</span>`;
   const chips = [t.priority && `優先度 ${t.priority}`, t.duration && t.duration !== '不明' && `所要 ${t.duration}`]
     .filter(Boolean).map(c => `<span class="chip">${esc(c)}</span>`).join('');
   return `
@@ -64,7 +66,7 @@ function ticketHTML(t) {
         <div class="title">TICKET FOR YOU</div>
         <div class="row name">
           <div class="label"><span class="ico"></span>NAME<small>なまえ</small></div>
-          <div class="field"><span>${esc(t.name)}</span></div>
+          <div class="field">${name}</div>
         </div>
         <div class="row sub">
           <div class="label"><span class="ico"></span>DATE<small>有効期限</small></div>

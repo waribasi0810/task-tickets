@@ -250,9 +250,9 @@ button { font: inherit; color: inherit; }
 .mini.discard { border-color: var(--stamp-blue); color: var(--stamp-blue); }
 .stub-list.done .sc-actions { display: none; }
 
-.ticket .type-two { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.ticket .type-two > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ticket .type-two small { font-size: 1.5cqw; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket .two-line { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+.ticket .two-line > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 3.4cqw; }
+.ticket .two-line small { font-size: 1.7cqw; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: .3cqw; }
 
 /* ===== 接続ダイアログ ===== */
 dialog {
